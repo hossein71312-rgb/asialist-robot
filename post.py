@@ -46,15 +46,24 @@ def make_text(p, cfg):
     return "\n".join(lines)
 
 
-def upload_image(data, name):
+def upload_image(data, name, tries=3):
     d = api("requestSendFile", {"type": "Image"})
     url = d["upload_url"]
-    r = requests.post(url, files={"file": (name, data, "image/jpeg")}, timeout=120)
-    j = r.json()
-    fid = j.get("data", {}).get("file_id") or j.get("file_id")
-    if not fid:
-        raise SystemExit("آپلود عکس ناموفق: %s" % r.text[:300])
-    return fid
+    last_err = None
+    for i in range(tries):
+        try:
+            r = requests.post(url, files={"file": (name, data, "image/jpeg")}, timeout=120)
+            j = r.json()
+            fid = j.get("data", {}).get("file_id") or j.get("file_id")
+            if not fid:
+                last_err = "آپلود عکس ناموفق: %s" % r.text[:300]
+            else:
+                return fid
+        except requests.exceptions.RequestException as e:
+            last_err = "خطای اتصال در آپلود: %s" % e
+        if i < tries - 1:
+            time.sleep(10 * (i + 1))
+    raise SystemExit(last_err)
 
 
 def cmd_test():
